@@ -44,7 +44,6 @@ JWT_SECRET=<使用随机生成的64位十六进制强密钥>
 JWT_EXPIRES_IN=7d
 PORT=3000
 FRONTEND_URL=http://localhost:5173
-# BACKUP_REPO_PATH=/path/to/your-private-backup-repo
 ```
 
 ### 数据库隔离与同步
@@ -90,57 +89,47 @@ docker compose up -d --build
 
 ---
 
-## 数据备份策略（GitHub 私有仓库增量备份）
+## 数据备份策略（宿主机集中式私有仓库增量备份）
 
-生产环境通过 `scripts/backup.sh` 定期将 `data/griffin.db` 导出为纯文本 SQL（`griffin.sql`），提交并推送至独立的 GitHub 私有仓库：
+Griffin 业务仓库不再自带独立的备份脚本与 `BACKUP_REPO_PATH` 环境变量。生产环境的 `~/griffin/data/griffin.db` 由宿主机上**独立的集中式私有备份仓库**统一纳管（通过备份仓库内的 `backup-all.sh` + `targets.conf` 每日定时执行完整性校验、原子导出 `griffin.sql` 并增量推送）：
+
+- **集中纳管**：与宿主机上的其他自托管 SQLite 项目共享同一套校验、导出与推送机制，无需在各业务仓库重复维护备份脚本与独立 `crontab`。
 - **省空间**：本地不堆积多个 `.db` 文件，Git 对纯文本 `.sql` 自动增量压缩，且可在 GitHub 查看每次新增对局的 diff。
-- **防污染**：仅在生产环境的 `~/griffin/.env` 中配置 `BACKUP_REPO_PATH`，测试环境不配置（自动跳过）。
-- **防损坏**：导出前自动执行 `PRAGMA integrity_check` 校验数据库完好性。
+- **防污染**：仅在备份仓库的 `targets.conf` 中登记生产环境数据库路径，测试环境 `~/griffin-test/data/griffin.db` 不纳入配置。
+- **防损坏**：导出前由集中备份脚本自动执行 `PRAGMA integrity_check` 校验数据库完好性。
 
-### 1. 初始化私有备份仓库（首次配置）
+### 1. 备份仓库 `targets.conf` 标准注册行
 
-1. 在 GitHub 创建一个独立的私有仓库。
-2. 在服务器上克隆该私有仓库（不要放在 `~/griffin` 目录内）：
+在宿主机独立备份仓库的 `targets.conf` 中，Griffin 的标准注册配置如下（供核对与重建时参考）：
+
+```text
+griffin|/home/jlee/griffin/data/griffin.db|SELECT 'games=' || COUNT(*) FROM games
+```
+
+### 2. 升级前手动文件快照
+
+在进行重大版本升级或数据库变更前，建议在项目根目录先保留一份本地 `.db` 快照：
 
 ```bash
-cd ~
-git clone git@github.com:YOUR_USERNAME/YOUR_BACKUP_REPO.git /path/to/your-backup-repo
+cd ~/griffin
+cp data/griffin.db ./backup-$(date +%Y%m%d).db
 ```
 
-3. 在**生产环境** `~/griffin/.env` 中添加备份仓库路径（测试环境 `~/griffin-test/.env` 不要配置）：
+### 3. 从集中备份仓库恢复数据库（SOP）
 
-```env
-BACKUP_REPO_PATH=/path/to/your-backup-repo
-```
-
-4. 手动试跑一次确认成功：
-
-```bash
-~/griffin/scripts/backup.sh
-```
-
-### 2. 配置定时备份（每天凌晨 04:00）
-
-```bash
-crontab -e
-# 添加以下行（每天凌晨 4 点自动检测并备份，无数据变化时自动跳过 commit）：
-0 4 * * * $HOME/griffin/scripts/backup.sh
-```
-
-### 3. 从备份恢复数据库
-
-如果需要将备份的 `griffin.sql` 恢复为 SQLite 数据库文件：
+由于集中式备份仓库同时存放多个项目的备份文件（如 `griffin.sql`、`vesta.sql` 等），恢复历史版本时**切勿**在备份仓库中执行 `git checkout <commit-hash>` 切换整库，请使用 `git show` 单文件提取并直接导入：
 
 ```bash
 # 1. 停止容器
 cd ~/griffin && docker compose down
 
-# 2. （可选）在备份仓库切换到指定历史版本
-# cd /path/to/your-backup-repo && git log --oneline && git checkout <commit-hash>
+# 2. 查看 griffin.sql 的历史提交记录，确认目标 <commit-hash>
+git -C /path/to/your-backup-repo log --oneline -- griffin.sql
 
-# 3. 移走旧库并从 griffin.sql 导入恢复
+# 3. 移走旧库，并单文件提取指定版本的 griffin.sql 导入恢复
+#    （恢复最新版本可将 <commit-hash> 替换为 HEAD）
 mv ~/griffin/data/griffin.db ~/griffin/data/griffin.db.broken
-sqlite3 ~/griffin/data/griffin.db < /path/to/your-backup-repo/griffin.sql
+git -C /path/to/your-backup-repo show <commit-hash>:griffin.sql | sqlite3 data/griffin.db
 
 # 4. 验证恢复后的记录数并重新启动服务
 sqlite3 ~/griffin/data/griffin.db "SELECT COUNT(*) FROM games;"
