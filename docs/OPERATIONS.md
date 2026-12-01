@@ -11,18 +11,20 @@
 | 服务器域名 | example.com |
 | 用户名 | your-user |
 | 生产环境路径 | ~/griffin |
-| 测试环境路径 | ~/griffin-test |
+| 测试/预发环境路径 | ~/griffin-staging |
 | SSH 端口 | 22 |
 
 ---
 
 ## 多环境配置
 
-| 环境 | 配置文件 | 容器名称 | 宿主机端口 | 数据库路径 |
-|------|---------|---------|-----------|-----------|
-| 生产 | `docker-compose.yml` | `griffin` | `10020` | `~/griffin/data/griffin.db` |
-| 测试 | `docker-compose.test.yml` | `griffin-test` | `20020` | `~/griffin-test/data/griffin.db` |
-| 本地开发 | 根目录 `.env` | 无（直接运行） | 前端 `5173` / 后端 `3000` | `./data/griffin.db` |
+同台服务器部署多套环境时，统一使用同一份 `docker-compose.yml`，通过各自项目目录及根目录下的 `.env`（`CONTAINER_NAME`、`HOST_PORT` 必填）实现容器名、Compose 项目名、网络、镜像、端口与数据的完全隔离：
+
+| 环境 | 配置文件 | `.env` 示例（`CONTAINER_NAME` / `HOST_PORT`） | 数据库路径 |
+|------|---------|-----------------------------------------------|-----------|
+| 生产 | `docker-compose.yml` | `griffin` / `8080` | `~/griffin/data/griffin.db` |
+| 测试/预发 | `docker-compose.yml` | `griffin-staging` / `8081` | `~/griffin-staging/data/griffin.db` |
+| 本地开发 | 根目录 `.env` | 无（直接运行：前端 `5173` / 后端 `3000`） | `./data/griffin.db` |
 
 ### 启动与切换环境
 
@@ -30,15 +32,17 @@
 # 生产环境（在 ~/griffin 目录下）
 docker compose up -d --build
 
-# 测试环境（在 ~/griffin-test 目录下）
-docker compose -f docker-compose.test.yml up -d --build
+# 测试/预发环境（在 ~/griffin-staging 目录下，命令完全一致）
+docker compose up -d --build
 ```
 
 ### 环境变量
 
-生产、测试与本地开发统一使用项目根目录下的 `.env` 文件（可从 `.env.example` 复制生成）：
+生产、测试与本地开发统一使用项目根目录下的 `.env` 文件（可从 `.env.example` 复制生成）。其中 `CONTAINER_NAME` 与 `HOST_PORT` 为 Docker Compose 启动必填项，未配置时会在启动前报错中止：
 
 ```env
+CONTAINER_NAME=griffin
+HOST_PORT=8080
 DATABASE_URL="file:./data/griffin.db"
 JWT_SECRET=<使用随机生成的64位十六进制强密钥>
 JWT_EXPIRES_IN=7d
@@ -52,7 +56,7 @@ FRONTEND_URL=http://localhost:5173
 每个环境使用各自项目目录下的 `./data/griffin.db`。如需将生产最新数据同步到测试环境验证：
 
 ```bash
-sudo cp ~/griffin/data/griffin.db ~/griffin-test/data/griffin.db
+sudo cp ~/griffin/data/griffin.db ~/griffin-staging/data/griffin.db
 ```
 
 ---
@@ -68,10 +72,10 @@ sudo cp ~/griffin/data/griffin.db ~/griffin-test/data/griffin.db
 2. CI 测试通过后，在服务器上拉取最新代码并重建容器：
 
 ```bash
-# 先在测试环境验证
-cd ~/griffin-test
+# 先在测试/预发环境验证
+cd ~/griffin-staging
 git pull origin main
-docker compose -f docker-compose.test.yml up -d --build
+docker compose up -d --build
 
 # 验证无误后更新生产环境
 cd ~/griffin
@@ -107,7 +111,7 @@ cd ~
 git clone git@github.com:YOUR_USERNAME/YOUR_BACKUP_REPO.git /path/to/your-backup-repo
 ```
 
-3. 在**生产环境** `~/griffin/.env` 中添加备份仓库路径（测试环境 `~/griffin-test/.env` 不要配置）：
+3. 在**生产环境** `~/griffin/.env` 中添加备份仓库路径（测试/预发环境的 `.env` 不要配置）：
 
 ```env
 BACKUP_REPO_PATH=/path/to/your-backup-repo
@@ -157,8 +161,8 @@ cd ~/griffin && docker compose up -d
 # 清理未使用的镜像与构建缓存
 docker system prune -a
 
-# 清理容器日志
-sudo truncate -s 0 $(docker inspect --format='{{.LogPath}}' griffin)
+# 清理容器日志（替换为 .env 中的 CONTAINER_NAME）
+sudo truncate -s 0 $(docker inspect --format='{{.LogPath}}' <CONTAINER_NAME>)
 ```
 
 ### 监控资源

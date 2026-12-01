@@ -1,10 +1,12 @@
+name: ${CONTAINER_NAME:?Please set CONTAINER_NAME in .env}
+
 services:
   app:
-    container_name: griffin
+    container_name: ${CONTAINER_NAME:?Please set CONTAINER_NAME in .env}
     build: .
     restart: always
     ports:
-      - "10020:3000"
+      - "${HOST_PORT:?Please set HOST_PORT in .env}:3000"
     volumes:
       - ./data:/app/data
     env_file:

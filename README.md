@@ -62,12 +62,12 @@ git clone https://github.com/YOUR_USERNAME/griffin.git
 cd griffin
 
 cp .env.example .env
-# 编辑 .env 设置强密码 JWT_SECRET
+# 编辑 .env 设置强密钥 JWT_SECRET，以及 Docker 部署必填的 CONTAINER_NAME 和 HOST_PORT
 
 docker compose up -d --build
 # 创建管理员账号
 node scripts/add-user.js admin your_password 管理员
-# 访问 http://localhost:10020
+# 访问 http://localhost:8080（对应 .env 中的 HOST_PORT）
 ```
 
 ### 本地开发
