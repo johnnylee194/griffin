@@ -103,7 +103,7 @@ griffin/
 │       ├── utils/            # 前端日期与逻辑日切工具
 │       └── tests/            # 前端组件测试
 ├── e2e/                      # Playwright 端到端测试
-├── scripts/                  # 运维与辅助脚本（add-user.js, backup.sh, dev-setup.sh, init-server.sh）
+├── scripts/                  # 运维与辅助脚本（add-user.js, dev-setup.sh, init-server.sh）
 ├── data/                     # SQLite 数据库文件目录（griffin.db）
 └── docs/                     # 运维文档
 ```
