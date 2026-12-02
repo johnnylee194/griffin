@@ -194,24 +194,28 @@ sudo certbot renew --dry-run
 
 数据库文件统一存放在项目根目录下的 `data/griffin.db`。
 
-### 手动文件备份
+### 手动文件备份（升级前快照）
 
 ```bash
 cd ~/griffin
 cp data/griffin.db ./backup-$(date +%Y%m%d).db
 ```
 
-### 自动增量 SQL 备份（推荐）
+### 自动增量 SQL 备份（宿主机集中备份仓库）
 
-生产环境支持通过 `scripts/backup.sh` 校验数据库完整性并导出 SQL 至独立的私有 Git 仓库，详见 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
+生产环境 `data/griffin.db` 由宿主机独立的集中式私有备份仓库通过 `targets.conf` 统一纳管（每日定时校验数据库完整性并原子导出 `griffin.sql` 增量推送），注册配置与历史版本恢复流程详见 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
 
 ### 恢复数据库
+
+从手动文件快照恢复：
 
 ```bash
 docker compose down
 cp backup-YYYYMMDD.db data/griffin.db
 docker compose up -d
 ```
+
+如需从集中备份仓库的指定历史版本 `griffin.sql` 恢复，请参考 [docs/OPERATIONS.md](docs/OPERATIONS.md) 中的单文件提取恢复 SOP。
 
 ---
 

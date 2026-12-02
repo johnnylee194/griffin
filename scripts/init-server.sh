@@ -36,7 +36,7 @@ else
   echo "Docker Compose 已安装"
 fi
 
-# 安装 Git 與 SQLite3（备份脚本需要 sqlite3）
+# 安装 Git 与 SQLite3（集中备份与数据恢复需要 sqlite3）
 echo "4. 安装 Git 与 SQLite3..."
 apt install git sqlite3 -y
 
