@@ -20,12 +20,12 @@ cd griffin
 
 # 复制并配置环境变量
 cp .env.example .env
-# 修改 .env 中的配置，特别是设置随机强密钥 JWT_SECRET
+# 修改 .env 中的配置，设置随机强密钥 JWT_SECRET，以及 Docker 必填的 CONTAINER_NAME、HOST_PORT
 
 docker compose up -d --build
 ```
 
-等待容器启动完成后，访问 **http://localhost:10020**。
+等待容器启动完成后，访问 **http://localhost:8080**（与 `.env` 中配置的 `HOST_PORT` 一致）。
 
 服务启动后创建管理员账户：
 
@@ -100,7 +100,7 @@ cd e2e && npx playwright test
 ### 架构
 
 ```
-Internet → Nginx → Griffin 容器 (:10020 -> :3000)
+Internet → Nginx → Griffin 容器 (:$HOST_PORT -> :3000)
                       ├── Express API
                       ├── React 静态文件
                       └── SQLite (挂载宿主机 ./data/griffin.db)
@@ -124,14 +124,14 @@ cd griffin
 # 准备环境变量
 cp .env.example .env
 nano .env
-# 生成并填入强 JWT_SECRET:
+# 设置 CONTAINER_NAME、HOST_PORT，并生成填入强 JWT_SECRET:
 # node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
 ### 3. 启动服务并创建管理员
 
 ```bash
-# 启动生产容器（端口 10020）
+# 启动容器（容器名与宿主机端口由 .env 中的 CONTAINER_NAME 和 HOST_PORT 决定）
 docker compose up -d --build
 
 # 查看日志确认启动成功
@@ -156,7 +156,7 @@ server {
     server_name griffin.example.com;
 
     location / {
-        proxy_pass http://127.0.0.1:10020;
+        proxy_pass http://127.0.0.1:8080; # 替换为 .env 中配置的 HOST_PORT
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
