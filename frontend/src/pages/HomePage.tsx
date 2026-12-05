@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { gamesApi, apiClient, Game } from "../api/client";
 import { useAuth } from "../contexts/AuthContext";
 import { FilterListModal } from "../components/FilterListModal";
+import { MonthlyShareModal } from "../components/MonthlyShareModal";
 import {
   MonthlyCumulativeChart,
   DailyCumulativeStat,
@@ -114,6 +115,7 @@ export default function HomePage() {
   const [earliestYear, setEarliestYear] = useState<number | null>(null);
   const [earliestMonth, setEarliestMonth] = useState<number | null>(null);
   const [showFilterModal, setShowFilterModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -407,7 +409,39 @@ export default function HomePage() {
               </div>
             )}
 
-            <div className="bg-white rounded-2xl shadow-sm p-4 border border-gray-100">
+            <div className="bg-white rounded-2xl shadow-sm p-4 border border-gray-100 relative">
+              <button
+                type="button"
+                onClick={() => setShowShareModal(true)}
+                disabled={monthlyStats.overall.totalGames === 0}
+                title={
+                  monthlyStats.overall.totalGames === 0
+                    ? "本月暂无对局数据"
+                    : "生成月度战报图片"
+                }
+                aria-label="分享月度战报"
+                className={`absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                  monthlyStats.overall.totalGames === 0
+                    ? "bg-gray-100 text-gray-300 cursor-not-allowed"
+                    : "bg-primary/10 text-primary hover:bg-primary/20 active:bg-primary/25"
+                }`}
+              >
+                <svg
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
+                  />
+                </svg>
+                <span>分享</span>
+              </button>
+
               <div className="text-center mb-2">
                 <div
                   className={`text-4xl font-bold tracking-tight ${
@@ -645,6 +679,27 @@ export default function HomePage() {
       <FilterListModal
         isOpen={showFilterModal}
         onClose={() => setShowFilterModal(false)}
+      />
+
+      <MonthlyShareModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        data={
+          monthlyStats
+            ? {
+                year: selectedYear,
+                month: selectedMonth,
+                locationName:
+                  selectedLocationId && monthlyStats.availableLocations
+                    ? monthlyStats.availableLocations.find(
+                        (loc) => loc.id === selectedLocationId
+                      )?.name
+                    : undefined,
+                overall: monthlyStats.overall,
+                dailyCumulative: monthlyStats.dailyCumulative,
+              }
+            : null
+        }
       />
     </div>
   );
