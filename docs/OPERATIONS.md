@@ -47,7 +47,6 @@ DATABASE_URL="file:./data/griffin.db"
 JWT_SECRET=<使用随机生成的64位十六进制强密钥>
 JWT_EXPIRES_IN=7d
 PORT=3000
-FRONTEND_URL=http://localhost:5173
 ```
 
 ### 数据库隔离与同步
