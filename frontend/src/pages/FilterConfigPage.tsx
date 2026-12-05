@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { customFiltersApi, locationsApi, playersApi, gameTypesApi, Location, Player, GameType } from '../api/client';
-import { getLogicalDateFromDate } from '../utils/dateUtils';
+import { TIME_SLOT_CONFIG, getLogicalDateFromDate } from '../utils/dateUtils';
 
 export const FilterConfigPage: React.FC = () => {
   const navigate = useNavigate();
@@ -396,7 +396,7 @@ export const FilterConfigPage: React.FC = () => {
             <li>• 所有对局都包含"我"</li>
             <li>• 选择对手后，只显示包含"我"和所有选中对手的对局</li>
             <li>• 不选对手则显示"我"参与的所有对局</li>
-            <li>• 统计时段：上午08:00-12:00，下午12:00-18:00，晚上18:00-24:00，凌晨00:00-08:00（凌晨算前一天）</li>
+            <li>• 统计时段：{TIME_SLOT_CONFIG.map(s => `${s.label}${s.rangeText}`).join('，')}（00:00-08:00归属前一天）</li>
           </ul>
         </div>
       </div>

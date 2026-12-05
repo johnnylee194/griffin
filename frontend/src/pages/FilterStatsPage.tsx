@@ -12,7 +12,7 @@ import {
   Legend,
 } from 'chart.js';
 import { customFiltersApi, statsApi, locationsApi, playersApi, CustomFilter, FilterStats, Location, Player } from '../api/client';
-import { getLogicalDateString, getTimeSlot } from '../utils/dateUtils';
+import { TIME_SLOT_CONFIG, getLogicalDateString, getTimeSlot } from '../utils/dateUtils';
 
 ChartJS.register(
   CategoryScale,
@@ -425,10 +425,11 @@ export const FilterStatsPage: React.FC = () => {
 
         {/* 分时段统计 */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {renderStatCard('上午场 (08:00-12:00)', stats.morning, false)}
-          {renderStatCard('下午场 (12:00-18:00)', stats.afternoon, false)}
-          {renderStatCard('晚上场 (18:00-24:00)', stats.evening, false)}
-          {renderStatCard('凌晨场 (00:00-08:00)', stats.lateNight, false)}
+          {TIME_SLOT_CONFIG.map(slot => (
+            <div key={slot.key}>
+              {renderStatCard(`${slot.fullLabel} (${slot.rangeText})`, stats[slot.key], false)}
+            </div>
+          ))}
         </div>
 
         {/* 按日曲线图 */}

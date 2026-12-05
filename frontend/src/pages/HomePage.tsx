@@ -8,7 +8,7 @@ import {
   MonthlyCumulativeChart,
   DailyCumulativeStat,
 } from "../components/MonthlyCumulativeChart";
-import { getLogicalDateFromDate, getTimeSlot } from "../utils/dateUtils";
+import { TIME_SLOT_CONFIG, getLogicalDateFromDate, getTimeSlot } from "../utils/dateUtils";
 import { usePrivacyMode } from "../hooks/usePrivacyMode";
 
 interface GameTypeStats {
@@ -538,20 +538,11 @@ export default function HomePage() {
                         ))}
 
                     {/* Time Slot Stats */}
-                    {[
-                      { label: "上午场", icon: "🌅", ...monthlyStats.morning },
-                      {
-                        label: "下午场",
-                        icon: "🌆",
-                        ...monthlyStats.afternoon,
-                      },
-                      { label: "晚上场", icon: "🌙", ...monthlyStats.evening },
-                      {
-                        label: "凌晨场",
-                        icon: "🌌",
-                        ...monthlyStats.lateNight,
-                      },
-                    ].map((item, index) => (
+                    {TIME_SLOT_CONFIG.map((slot) => ({
+                      label: slot.fullLabel,
+                      icon: slot.icon,
+                      ...monthlyStats[slot.key],
+                    })).map((item, index) => (
                       <tr
                         key={`time-${index}`}
                         className={item.totalGames === 0 ? "opacity-30" : ""}
@@ -602,12 +593,17 @@ export default function HomePage() {
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
               {/* 今日汇总头部 */}
               {(() => {
-                const activeSlots = [
-                  { key: "morning", label: "上午", profit: dailyBattle.morningProfit },
-                  { key: "afternoon", label: "下午", profit: dailyBattle.afternoonProfit },
-                  { key: "evening", label: "晚上", profit: dailyBattle.eveningProfit },
-                  { key: "lateNight", label: "凌晨", profit: dailyBattle.lateNightProfit },
-                ].filter(
+                const profitBySlot = {
+                  morning: dailyBattle.morningProfit,
+                  afternoon: dailyBattle.afternoonProfit,
+                  evening: dailyBattle.eveningProfit,
+                  lateNight: dailyBattle.lateNightProfit,
+                };
+                const activeSlots = TIME_SLOT_CONFIG.map((slot) => ({
+                  key: slot.key,
+                  label: slot.label,
+                  profit: profitBySlot[slot.key],
+                })).filter(
                   (s) =>
                     s.profit !== 0 ||
                     dailyBattle.games.some((g) => getTimeSlot(g.createdAt) === s.key)

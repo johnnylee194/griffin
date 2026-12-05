@@ -442,6 +442,52 @@ router.get('/triple-combination', (req: AuthRequest, res) => {
   }
 });
 
+// 统一筛选满足下午阈值且存在晚上场的逻辑日期（仅统计 evening，不含 lateNight）
+function filterAfternoonEveningCorrelation(
+  allRecords: Array<{ score: number; chips: number; createdAt: string }>,
+  threshold: number,
+  isWin: boolean
+) {
+  const gamesByDate: Record<string, { afternoon: any[]; evening: any[] }> = {};
+
+  allRecords.forEach(record => {
+    const date = getLogicalDateString(record.createdAt);
+    if (!gamesByDate[date]) {
+      gamesByDate[date] = { afternoon: [], evening: [] };
+    }
+
+    const slot = getTimeSlot(record.createdAt);
+    if (slot === 'afternoon') {
+      gamesByDate[date].afternoon.push(record);
+    } else if (slot === 'evening') {
+      gamesByDate[date].evening.push(record);
+    }
+  });
+
+  const validDates: string[] = [];
+  Object.entries(gamesByDate).forEach(([date, games]) => {
+    if (games.afternoon.length > 0 && games.evening.length > 0) {
+      const hasValidAfternoon = games.afternoon.some(record => {
+        const afternoonScore = Math.abs(record.score);
+        const afternoonIsWin = record.score > 0;
+        if (isWin && afternoonIsWin && afternoonScore >= threshold) {
+          return true;
+        }
+        if (!isWin && !afternoonIsWin && afternoonScore >= threshold) {
+          return true;
+        }
+        return false;
+      });
+
+      if (hasValidAfternoon) {
+        validDates.push(date);
+      }
+    }
+  });
+
+  return { gamesByDate, validDates };
+}
+
 // 根据下午分数统计晚上胜率
 router.get('/afternoon-evening-correlation', (req: AuthRequest, res) => {
   try {
@@ -486,46 +532,7 @@ router.get('/afternoon-evening-correlation', (req: AuthRequest, res) => {
       ORDER BY g.created_at ASC
     `).all(mePlayer.id, userId, locationId) as any[];
     
-    // 按逻辑日期分组
-    const gamesByDate: Record<string, { afternoon: any[]; evening: any[] }> = {};
-    
-    allRecords.forEach(record => {
-      const date = getLogicalDateString(record.createdAt);
-      if (!gamesByDate[date]) {
-        gamesByDate[date] = { afternoon: [], evening: [] };
-      }
-      
-      const slot = getTimeSlot(record.createdAt);
-      if (slot === 'afternoon') {
-        gamesByDate[date].afternoon.push(record);
-      } else if (slot === 'evening') {
-        gamesByDate[date].evening.push(record);
-      }
-    });
-    
-    // 筛选：下午场满足条件的日期（只要这天下午有至少一场满足条件即可）
-    const validDates: string[] = [];
-    Object.entries(gamesByDate).forEach(([date, games]) => {
-      if (games.afternoon.length > 0) {
-        // 检查这天下午是否有满足条件的场次
-        const hasValidAfternoon = games.afternoon.some(record => {
-          const afternoonScore = Math.abs(record.score);
-          const afternoonIsWin = record.score > 0;
-          
-          // 检查是否满足条件
-          if (isWin && afternoonIsWin && afternoonScore >= threshold) {
-            return true;
-          } else if (!isWin && !afternoonIsWin && afternoonScore >= threshold) {
-            return true;
-          }
-          return false;
-        });
-        
-        if (hasValidAfternoon) {
-          validDates.push(date);
-        }
-      }
-    });
+    const { gamesByDate, validDates } = filterAfternoonEveningCorrelation(allRecords, threshold, isWin);
     
     // 统计这些日期所有晚上场的胜率
     let eveningWins = 0;
@@ -780,42 +787,7 @@ router.get('/correlation/details', (req: AuthRequest, res) => {
 
     const allRecords = db.prepare(allRecordsQuery).all(...params1) as any[];
 
-    const gamesByDate: Record<string, { afternoon: any[]; evening: any[] }> = {};
-
-    allRecords.forEach(record => {
-      const date = getLogicalDateString(record.createdAt);
-      if (!gamesByDate[date]) {
-        gamesByDate[date] = { afternoon: [], evening: [] };
-      }
-
-      const slot = getTimeSlot(record.createdAt);
-      if (slot === 'afternoon') {
-        gamesByDate[date].afternoon.push(record);
-      } else if (slot === 'evening') {
-        gamesByDate[date].evening.push(record);
-      }
-    });
-
-    const validDates: string[] = [];
-    Object.entries(gamesByDate).forEach(([date, games]) => {
-      if (games.afternoon.length > 0 && games.evening.length > 0) {
-        const hasValidAfternoon = games.afternoon.some(record => {
-          const afternoonScore = Math.abs(record.score);
-          const afternoonIsWin = record.score > 0;
-
-          if (isWin && afternoonIsWin && afternoonScore >= scoreValue) {
-            return true;
-          } else if (!isWin && !afternoonIsWin && afternoonScore >= scoreValue) {
-            return true;
-          }
-          return false;
-        });
-
-        if (hasValidAfternoon) {
-          validDates.push(date);
-        }
-      }
-    });
+    const { validDates } = filterAfternoonEveningCorrelation(allRecords, Math.abs(scoreValue), isWin);
 
     let gamesWhereConditions = ['g.user_id = ?'];
     let gamesParams: any[] = [userId];
