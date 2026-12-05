@@ -24,6 +24,8 @@ export default function EditGamePage() {
   const [showNumPad, setShowNumPad] = useState(false)
   const [showNewPlayerModal, setShowNewPlayerModal] = useState(false)
   const [showNoteModal, setShowNoteModal] = useState(false)
+  const [showAllPlayers, setShowAllPlayers] = useState(false)
+  const [showPlayerList, setShowPlayerList] = useState(false)
   const [newPlayerName, setNewPlayerName] = useState('')
   const [note, setNote] = useState('')
   const [loading, setLoading] = useState(true)
@@ -31,6 +33,14 @@ export default function EditGamePage() {
   useEffect(() => {
     loadData()
   }, [id])
+
+  const loadPlayers = async (locationId?: string) => {
+    const res = await playersApi.getAll(locationId)
+    setPlayers(res.data)
+    // 当切换地点或初次加载时，重置"显示全部"状态
+    setShowAllPlayers(false)
+    return res.data
+  }
 
   const loadGameTypes = async (locationId: string) => {
     try {
@@ -77,9 +87,11 @@ export default function EditGamePage() {
     setSelectedChipRateId('')
     if (locationId) {
       await loadGameTypes(locationId)
+      await loadPlayers(locationId)
     } else {
       setGameTypes([])
       setChipRates([])
+      await loadPlayers()
     }
   }
 
@@ -95,13 +107,11 @@ export default function EditGamePage() {
 
   const loadData = async () => {
     try {
-      const [playersRes, locationsRes, gameRes] = await Promise.all([
-        playersApi.getAll(),
+      const [locationsRes, gameRes] = await Promise.all([
         locationsApi.getAll(),
         id ? gamesApi.getOne(id) : Promise.resolve(null)
       ])
       
-      setPlayers(playersRes.data)
       setLocations(locationsRes.data)
 
       if (gameRes) {
@@ -119,6 +129,7 @@ export default function EditGamePage() {
         if (game.locationId) {
           try {
             await loadGameTypes(game.locationId)
+            await loadPlayers(game.locationId)
             if (game.gameTypeId) {
               setSelectedGameTypeId(game.gameTypeId)
               await loadChipRates(game.locationId, game.gameTypeId)
@@ -126,6 +137,8 @@ export default function EditGamePage() {
           } catch (error) {
             console.error('Failed to load game types or chip rates:', error)
           }
+        } else {
+          await loadPlayers()
         }
         
         const myRecord = game.records.find(r => r.player.isMe)
@@ -166,6 +179,8 @@ export default function EditGamePage() {
         } else {
           setSelectedTime(null)
         }
+      } else {
+        await loadPlayers()
       }
     } catch (error) {
       console.error('Failed to load data:', error)
@@ -196,8 +211,11 @@ export default function EditGamePage() {
     try {
       const res = await playersApi.create({ name: newPlayerName.trim() })
       const newPlayer = res.data
-      setPlayers([...players, newPlayer])
-      setSelectedPlayerIds([...selectedPlayerIds, newPlayer.id])
+      // 重新加载玩家列表，保持当前地点的排序逻辑
+      await loadPlayers(selectedLocation || undefined)
+      if (!newPlayer.isMe) {
+        setSelectedPlayerIds(prev => [...prev, newPlayer.id])
+      }
       setNewPlayerName('')
       setShowNewPlayerModal(false)
     } catch (error: any) {
@@ -355,34 +373,120 @@ export default function EditGamePage() {
       </div>
 
       <div className="card">
-        <label className="block text-text font-semibold mb-3">
-          👥 玩家 ({selectedPlayerIds.length}/4)
-        </label>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-          {players.map(player => {
-            const isSelected = selectedPlayerIds.includes(player.id)
-            return (
-              <button
-                key={player.id}
-                onClick={() => togglePlayer(player)}
-                disabled={player.isMe}
-                className={`py-3 px-4 rounded-lg font-semibold transition-colors ${
-                  isSelected
-                    ? 'bg-primary text-white'
-                    : 'bg-white text-text border border-gray-300 hover:bg-gray-50'
-                } ${player.isMe ? 'opacity-100 cursor-not-allowed' : ''}`}
-              >
-                {player.name} {player.isMe && '(我)'}
-              </button>
-            )
-          })}
-        </div>
-        <button
-          onClick={() => setShowNewPlayerModal(true)}
-          className="w-full py-2 px-4 rounded-lg border-2 border-dashed border-gray-300 text-text-light hover:border-primary hover:text-primary transition-colors"
+        <div
+          className="flex items-center justify-between cursor-pointer"
+          onClick={() => setShowPlayerList(!showPlayerList)}
         >
-          + 新建玩家
-        </button>
+          <label className="text-text font-semibold cursor-pointer">
+            👥 玩家 ({selectedPlayerIds.length})
+          </label>
+          <div className="flex items-center gap-2">
+            {!showPlayerList && (
+              <div className="text-xs text-text-secondary truncate max-w-[150px]">
+                {selectedPlayerIds.map(id => players.find(p => p.id === id)?.name).filter(Boolean).join(', ')}
+              </div>
+            )}
+            <span className="text-xs text-text-secondary">{showPlayerList ? '收起 ▲' : '修改玩家 ▼'}</span>
+          </div>
+        </div>
+
+        {showPlayerList && (
+          <div className="mt-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+            {selectedLocation ? (
+              // 有地点：分组显示，有记录的排前，无记录的放"显示全部"后面
+              <>
+                {/* 有记录的玩家（该地点历史出现次数 > 0 或 isMe） */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {players
+                    .filter(p => p.isMe || (p.appearanceCount !== undefined && p.appearanceCount > 0))
+                    .map(player => {
+                      const isSelected = player.isMe ? true : selectedPlayerIds.includes(player.id)
+                      return (
+                        <button
+                          key={player.id}
+                          onClick={() => togglePlayer(player)}
+                          disabled={player.isMe}
+                          className={`py-3 px-4 rounded-lg font-semibold transition-colors ${
+                            isSelected
+                              ? 'bg-primary text-white'
+                              : 'bg-white text-text border border-gray-300 hover:bg-gray-50'
+                          } ${player.isMe ? 'opacity-100 cursor-not-allowed' : ''}`}
+                        >
+                          {player.name} {player.isMe && '(我)'}
+                        </button>
+                      )
+                    })}
+                </div>
+
+                {/* 无记录的玩家（该地点历史出现次数 = 0） */}
+                {players.some(p => !p.isMe && (p.appearanceCount === undefined || p.appearanceCount === 0)) && (
+                  <>
+                    {!showAllPlayers ? (
+                      <button
+                        onClick={() => setShowAllPlayers(true)}
+                        className="w-full py-2 px-4 rounded-lg border-2 border-dashed border-gray-300 text-text-light hover:border-primary hover:text-primary transition-colors"
+                      >
+                        显示全部 ({players.filter(p => !p.isMe && (p.appearanceCount === undefined || p.appearanceCount === 0)).length})
+                      </button>
+                    ) : (
+                      <>
+                        <div className="text-xs text-text-secondary px-1">以下玩家在该地点暂无记录</div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          {players
+                            .filter(p => !p.isMe && (p.appearanceCount === undefined || p.appearanceCount === 0))
+                            .map(player => {
+                              const isSelected = selectedPlayerIds.includes(player.id)
+                              return (
+                                <button
+                                  key={player.id}
+                                  onClick={() => togglePlayer(player)}
+                                  className={`py-3 px-4 rounded-lg font-semibold transition-colors ${
+                                    isSelected
+                                      ? 'bg-primary text-white'
+                                      : 'bg-white text-text border border-gray-300 hover:bg-gray-50'
+                                  }`}
+                                >
+                                  {player.name}
+                                </button>
+                              )
+                            })}
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            ) : (
+              // 无地点：平铺显示全部玩家
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {players.map(player => {
+                  const isSelected = player.isMe ? true : selectedPlayerIds.includes(player.id)
+                  return (
+                    <button
+                      key={player.id}
+                      onClick={() => togglePlayer(player)}
+                      disabled={player.isMe}
+                      className={`py-3 px-4 rounded-lg font-semibold transition-colors ${
+                        isSelected
+                          ? 'bg-primary text-white'
+                          : 'bg-white text-text border border-gray-300 hover:bg-gray-50'
+                      } ${player.isMe ? 'opacity-100 cursor-not-allowed' : ''}`}
+                    >
+                      {player.name} {player.isMe && '(我)'}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            <button
+              onClick={() => setShowNewPlayerModal(true)}
+              className="w-full py-2 px-4 rounded-lg border-2 border-dashed border-gray-300 text-text-light hover:border-primary hover:text-primary transition-colors"
+            >
+              + 新建玩家
+            </button>
+          </div>
+        )}
       </div>
 
       {selectedPlayerIds.length > 0 && (
@@ -402,30 +506,6 @@ export default function EditGamePage() {
             >
               {myScore > 0 ? '+' : ''}{myScore}
             </button>
-          </div>
-        </div>
-      )}
-
-      {selectedPlayerIds.length > 1 && (
-        <div className="card">
-          <label className="block text-text font-semibold mb-3">👥 参与玩家</label>
-          <div className="flex flex-wrap gap-2">
-            {selectedPlayerIds.map(playerId => {
-              const player = players.find(p => p.id === playerId)
-              if (!player) return null
-              return (
-                <div
-                  key={player.id}
-                  className={`px-3 py-2 rounded-lg ${
-                    player.isMe
-                      ? 'bg-primary/10 text-primary font-semibold'
-                      : 'bg-gray-100 text-text'
-                  }`}
-                >
-                  {player.name}
-                </div>
-              )
-            })}
           </div>
         </div>
       )}
