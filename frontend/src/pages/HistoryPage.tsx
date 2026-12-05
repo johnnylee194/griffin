@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { gamesApi, Game, locationsApi, Location } from '../api/client'
-import { getLogicalDateString, getTimeSlot } from '../utils/dateUtils'
+import { TIME_SLOT_CONFIG, getLogicalDateString, getTimeSlot } from '../utils/dateUtils'
 
 const PAGE_SIZE = 30
 
@@ -189,12 +189,11 @@ export default function HistoryPage() {
             const stats = dailyStats[date]
             const [y, m, d] = date.split('-')
             const displayDate = `${y}年${m}月${d}日`
-            const activeSlots = [
-              { key: 'morning', label: '上午', profit: stats.morning },
-              { key: 'afternoon', label: '下午', profit: stats.afternoon },
-              { key: 'evening', label: '晚上', profit: stats.evening },
-              { key: 'lateNight', label: '凌晨', profit: stats.lateNight },
-            ].filter(
+            const activeSlots = TIME_SLOT_CONFIG.map((slot) => ({
+              key: slot.key,
+              label: slot.label,
+              profit: stats[slot.key],
+            })).filter(
               s => s.profit !== 0 || dateGames.some(g => getTimeSlot(g.createdAt) === s.key)
             )
             

@@ -1,5 +1,11 @@
 export type TimeSlot = 'morning' | 'afternoon' | 'evening' | 'lateNight';
 
+// 08:00 日切与各时段截止线（按天内秒数计算，宽限 1 小时以兼容打完后滞后记录）
+export const DAY_CUTOFF_SECONDS = 8 * 3600;       // 08:00:00 逻辑日切
+export const EVENING_END_SECONDS = 1 * 3600;      // 次日 01:00:00 晚上场截止
+export const MORNING_END_SECONDS = 13 * 3600;     // 13:00:00 上午场截止
+export const AFTERNOON_END_SECONDS = 19 * 3600;   // 19:00:00 下午场截止
+
 export function getLocalTimestamp(): string {
   const now = new Date();
   const chinaTime = new Date(now.getTime() + (8 * 60 * 60 * 1000));
@@ -54,25 +60,26 @@ export function getLogicalDateString(dateInput?: Date | string | number): string
   const { year, month, day, hour, minute, second } = parseWallClockParts(dateInput);
   const ts = hour * 3600 + minute * 60 + second;
   const utcDate = new Date(Date.UTC(year, month - 1, day));
-  if (ts <= 8 * 3600) {
+  if (ts <= DAY_CUTOFF_SECONDS) {
     utcDate.setUTCDate(utcDate.getUTCDate() - 1);
   }
   return `${utcDate.getUTCFullYear()}-${String(utcDate.getUTCMonth() + 1).padStart(2, '0')}-${String(utcDate.getUTCDate()).padStart(2, '0')}`;
 }
 
 /**
- * 获取时段：
- * (00:00:00, 08:00:00] (含 00:00:00) -> 'lateNight' (凌晨场)
- * (08:00:00, 12:00:00] -> 'morning' (上午场)
- * (12:00:00, 18:00:00] -> 'afternoon' (下午场)
- * (18:00:00, 23:59:59] -> 'evening' (晚上场)
+ * 获取时段（各时段截止线宽限 1 小时）：
+ * (08:00:00, 13:00:00] -> 'morning' (上午场)
+ * (13:00:00, 19:00:00] -> 'afternoon' (下午场)
+ * (19:00:00, 23:59:59] 及 [00:00:00, 01:00:00] -> 'evening' (晚上场)
+ * (01:00:00, 08:00:00] -> 'lateNight' (凌晨场)
  */
 export function getTimeSlot(dateInput: Date | string | number): TimeSlot {
   const { hour, minute, second } = parseWallClockParts(dateInput);
   const ts = hour * 3600 + minute * 60 + second;
-  if (ts <= 8 * 3600) return 'lateNight';
-  if (ts <= 12 * 3600) return 'morning';
-  if (ts <= 18 * 3600) return 'afternoon';
+  if (ts <= EVENING_END_SECONDS) return 'evening';
+  if (ts <= DAY_CUTOFF_SECONDS) return 'lateNight';
+  if (ts <= MORNING_END_SECONDS) return 'morning';
+  if (ts <= AFTERNOON_END_SECONDS) return 'afternoon';
   return 'evening';
 }
 

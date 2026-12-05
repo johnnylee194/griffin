@@ -42,7 +42,8 @@ describe('Stats Service', () => {
 
   it('calculates getDailyBattleStats accurately', () => {
     const d1 = '2024-10-15T11:00:00'; // morning
-    const d2 = '2024-10-16T01:00:00'; // lateNight of 10-15
+    const d2 = '2024-10-16T00:30:00'; // evening of 10-15 (within +1h grace)
+    const d3 = '2024-10-16T02:00:00'; // lateNight of 10-15
     db.prepare(`INSERT INTO games (id, user_id, location_id, game_type_id, chip_rate_id, is_complete, created_at)
                 VALUES ('g10', 'test-user-id', 'loc1', 'gt1', 'cr1', 1, ?)`).run(d1);
     db.prepare(`INSERT INTO player_records (id, game_id, player_id, score, chips, created_at)
@@ -51,13 +52,19 @@ describe('Stats Service', () => {
     db.prepare(`INSERT INTO games (id, user_id, location_id, game_type_id, chip_rate_id, is_complete, created_at)
                 VALUES ('g11', 'test-user-id', 'loc1', 'gt1', 'cr1', 1, ?)`).run(d2);
     db.prepare(`INSERT INTO player_records (id, game_id, player_id, score, chips, created_at)
-                VALUES ('pr11', 'g11', 'me', -5, -50, ?)`).run(d2);
+                VALUES ('pr11', 'g11', 'me', 2, 20, ?)`).run(d2);
+
+    db.prepare(`INSERT INTO games (id, user_id, location_id, game_type_id, chip_rate_id, is_complete, created_at)
+                VALUES ('g12', 'test-user-id', 'loc1', 'gt1', 'cr1', 1, ?)`).run(d3);
+    db.prepare(`INSERT INTO player_records (id, game_id, player_id, score, chips, created_at)
+                VALUES ('pr12', 'g12', 'me', -5, -50, ?)`).run(d3);
 
     const daily = StatsService.getDailyBattleStats('test-user-id', '2024-10-15');
-    expect(daily.totalGames).toBe(2);
-    expect(daily.totalProfit).toBe(50);
+    expect(daily.totalGames).toBe(3);
+    expect(daily.totalProfit).toBe(70);
     expect(daily.morningProfit).toBe(100);
+    expect(daily.eveningProfit).toBe(20);
     expect(daily.lateNightProfit).toBe(-50);
-    expect(daily.games.length).toBe(2);
+    expect(daily.games.length).toBe(3);
   });
 });

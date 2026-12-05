@@ -18,40 +18,56 @@ describe('Time Utils', () => {
     expect(ds).toBe('2024-01-01');
   });
 
-  describe('Logical Date and TimeSlot with 08:00:00 cutoff', () => {
-    it('handles late night boundaries: <= 08:00:00 belongs to previous day', () => {
+  describe('Logical Date and TimeSlot with 08:00:00 cutoff and +1h slot grace', () => {
+    it('handles late night boundaries: > 01:00:00 to <= 08:00:00 belongs to previous day', () => {
+      expect(getLogicalDateString('2026-05-01T01:00:01')).toBe('2026-04-30');
+      expect(getTimeSlot('2026-05-01T01:00:01')).toBe('lateNight');
+
       expect(getLogicalDateString('2026-05-01T07:59:59')).toBe('2026-04-30');
       expect(getTimeSlot('2026-05-01T07:59:59')).toBe('lateNight');
 
       expect(getLogicalDateString('2026-05-01T08:00:00')).toBe('2026-04-30');
       expect(getTimeSlot('2026-05-01T08:00:00')).toBe('lateNight');
-
-      expect(getLogicalDateString('2026-05-01T00:30:00')).toBe('2026-04-30');
-      expect(getTimeSlot('2026-05-01T00:30:00')).toBe('lateNight');
     });
 
-    it('handles morning boundaries: > 08:00:00 to <= 12:00:00 belongs to same day', () => {
+    it('handles morning boundaries: > 08:00:00 to <= 13:00:00 belongs to same day', () => {
       expect(getLogicalDateString('2026-05-01T08:00:01')).toBe('2026-05-01');
       expect(getTimeSlot('2026-05-01T08:00:01')).toBe('morning');
 
-      expect(getLogicalDateString('2026-05-01T12:00:00')).toBe('2026-05-01');
-      expect(getTimeSlot('2026-05-01T12:00:00')).toBe('morning');
+      expect(getLogicalDateString('2026-05-01T12:30:00')).toBe('2026-05-01');
+      expect(getTimeSlot('2026-05-01T12:30:00')).toBe('morning');
+
+      expect(getLogicalDateString('2026-05-01T13:00:00')).toBe('2026-05-01');
+      expect(getTimeSlot('2026-05-01T13:00:00')).toBe('morning');
     });
 
-    it('handles afternoon boundaries: > 12:00:00 to <= 18:00:00', () => {
-      expect(getLogicalDateString('2026-05-01T12:00:01')).toBe('2026-05-01');
-      expect(getTimeSlot('2026-05-01T12:00:01')).toBe('afternoon');
+    it('handles afternoon boundaries: > 13:00:00 to <= 19:00:00', () => {
+      expect(getLogicalDateString('2026-05-01T13:00:01')).toBe('2026-05-01');
+      expect(getTimeSlot('2026-05-01T13:00:01')).toBe('afternoon');
 
-      expect(getLogicalDateString('2026-05-01T18:00:00')).toBe('2026-05-01');
-      expect(getTimeSlot('2026-05-01T18:00:00')).toBe('afternoon');
+      expect(getLogicalDateString('2026-05-01T18:15:00')).toBe('2026-05-01');
+      expect(getTimeSlot('2026-05-01T18:15:00')).toBe('afternoon');
+
+      expect(getLogicalDateString('2026-05-01T19:00:00')).toBe('2026-05-01');
+      expect(getTimeSlot('2026-05-01T19:00:00')).toBe('afternoon');
     });
 
-    it('handles evening boundaries: > 18:00:00 to 23:59:59', () => {
-      expect(getLogicalDateString('2026-05-01T18:00:01')).toBe('2026-05-01');
-      expect(getTimeSlot('2026-05-01T18:00:01')).toBe('evening');
+    it('handles evening boundaries: > 19:00:00 to next day <= 01:00:00', () => {
+      expect(getLogicalDateString('2026-05-01T19:00:01')).toBe('2026-05-01');
+      expect(getTimeSlot('2026-05-01T19:00:01')).toBe('evening');
 
       expect(getLogicalDateString('2026-05-01T23:59:59')).toBe('2026-05-01');
       expect(getTimeSlot('2026-05-01T23:59:59')).toBe('evening');
+
+      // 跨零点至 01:00:00 仍算前一天晚上场
+      expect(getLogicalDateString('2026-05-02T00:00:00')).toBe('2026-05-01');
+      expect(getTimeSlot('2026-05-02T00:00:00')).toBe('evening');
+
+      expect(getLogicalDateString('2026-05-02T00:30:00')).toBe('2026-05-01');
+      expect(getTimeSlot('2026-05-02T00:30:00')).toBe('evening');
+
+      expect(getLogicalDateString('2026-05-02T01:00:00')).toBe('2026-05-01');
+      expect(getTimeSlot('2026-05-02T01:00:00')).toBe('evening');
     });
 
     it('computes correct timestamp range for logical date', () => {

@@ -3,7 +3,17 @@ import { useNavigate } from 'react-router-dom'
 import { playersApi, locationsApi, gamesApi, chipRatesApi, gameTypesApi, Player, Location, ChipRate, LocationGameType } from '../api/client'
 import NumPad from '../components/NumPad'
 import LocationSelect from '../components/LocationSelect'
-import { getLogicalDateString, getLogicalDateFromDate, formatYMD, buildQuickGameTime } from '../utils/dateUtils'
+import {
+  TimeSlot,
+  TIME_SLOT_CONFIG,
+  getLogicalDateString,
+  getLogicalDateFromDate,
+  getTimeSlot,
+  resolveQuickDateSelection,
+  formatDateTimeLocal,
+  formatYMD,
+  buildQuickGameTime
+} from '../utils/dateUtils'
 
 export default function NewGamePage() {
   const navigate = useNavigate()
@@ -18,7 +28,7 @@ export default function NewGamePage() {
   const [myScore, setMyScore] = useState<number>(0)
   const [gameTime, setGameTime] = useState<string>('')
   const [selectedDate, setSelectedDate] = useState<'today' | 'yesterday' | null>('today')
-  const [selectedTime, setSelectedTime] = useState<'morning' | 'afternoon' | 'evening' | 'latenight' | null>('afternoon')
+  const [selectedTime, setSelectedTime] = useState<TimeSlot | null>(null)
   const [showNumPad, setShowNumPad] = useState(false)
   const [showNewPlayerModal, setShowNewPlayerModal] = useState(false)
   const [showNoteModal, setShowNoteModal] = useState(false)
@@ -32,12 +42,10 @@ export default function NewGamePage() {
     loadData()
     loadLastSelections()
     const now = new Date()
-    const year = now.getFullYear()
-    const month = String(now.getMonth() + 1).padStart(2, '0')
-    const day = String(now.getDate()).padStart(2, '0')
-    const hours = String(now.getHours()).padStart(2, '0')
-    const minutes = String(now.getMinutes()).padStart(2, '0')
-    setGameTime(`${year}-${month}-${day}T${hours}:${minutes}`)
+    const initialTime = formatDateTimeLocal(now)
+    setGameTime(initialTime)
+    setSelectedDate(resolveQuickDateSelection(initialTime))
+    setSelectedTime(getTimeSlot(initialTime))
   }, [])
 
   const loadPlayers = async (locationId?: string) => {
@@ -289,11 +297,13 @@ export default function NewGamePage() {
     d.setDate(d.getDate() - 1)
     const logicalYesterday = formatYMD(d)
     const baseLogicalDate = type === 'today' ? logicalToday : logicalYesterday
-    const currentTime = gameTime ? gameTime.split('T')[1] : '18:00'
-    setGameTime(buildQuickGameTime(baseLogicalDate, selectedTime, currentTime))
+    const currentTime = gameTime ? gameTime.split('T')[1] : '17:00'
+    const nextGameTime = buildQuickGameTime(baseLogicalDate, null, currentTime)
+    setGameTime(nextGameTime)
+    setSelectedTime(getTimeSlot(nextGameTime))
   }
 
-  const setQuickTime = (type: 'morning' | 'afternoon' | 'evening' | 'latenight') => {
+  const setQuickTime = (type: TimeSlot) => {
     setSelectedTime(type)
     const logicalToday = getLogicalDateString()
     const currentLogicalDate = gameTime ? getLogicalDateString(gameTime) : logicalToday
@@ -303,32 +313,13 @@ export default function NewGamePage() {
   const handleTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
     setGameTime(val)
-    const logicalDate = getLogicalDateString(val)
-    const logicalToday = getLogicalDateString()
-    const d = getLogicalDateFromDate()
-    d.setDate(d.getDate() - 1)
-    const logicalYesterday = formatYMD(d)
-    
-    if (logicalDate === logicalToday) {
-      setSelectedDate('today')
-    } else if (logicalDate === logicalYesterday) {
-      setSelectedDate('yesterday')
-    } else {
+    if (!val) {
       setSelectedDate(null)
-    }
-
-    const time = val.split('T')[1]
-    if (time === '11:00') {
-      setSelectedTime('morning')
-    } else if (time === '17:00') {
-      setSelectedTime('afternoon')
-    } else if (time === '23:00') {
-      setSelectedTime('evening')
-    } else if (time === '01:00') {
-      setSelectedTime('latenight')
-    } else {
       setSelectedTime(null)
+      return
     }
+    setSelectedDate(resolveQuickDateSelection(val))
+    setSelectedTime(getTimeSlot(val))
   }
 
   return (
@@ -538,46 +529,19 @@ export default function NewGamePage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <span className="text-sm text-text-secondary py-1.5">时间：</span>
-            <button
-              onClick={() => setQuickTime('morning')}
-              className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
-                selectedTime === 'morning'
-                  ? 'bg-primary text-white border-primary'
-                  : 'border-gray-300 bg-white text-text hover:bg-gray-50'
-              }`}
-            >
-              上午
-            </button>
-            <button
-              onClick={() => setQuickTime('afternoon')}
-              className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
-                selectedTime === 'afternoon'
-                  ? 'bg-primary text-white border-primary'
-                  : 'border-gray-300 bg-white text-text hover:bg-gray-50'
-              }`}
-            >
-              下午
-            </button>
-            <button
-              onClick={() => setQuickTime('evening')}
-              className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
-                selectedTime === 'evening'
-                  ? 'bg-primary text-white border-primary'
-                  : 'border-gray-300 bg-white text-text hover:bg-gray-50'
-              }`}
-            >
-              晚上
-            </button>
-            <button
-              onClick={() => setQuickTime('latenight')}
-              className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
-                selectedTime === 'latenight'
-                  ? 'bg-primary text-white border-primary'
-                  : 'border-gray-300 bg-white text-text hover:bg-gray-50'
-              }`}
-            >
-              凌晨
-            </button>
+            {TIME_SLOT_CONFIG.map((slot) => (
+              <button
+                key={slot.key}
+                onClick={() => setQuickTime(slot.key)}
+                className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
+                  selectedTime === slot.key
+                    ? 'bg-primary text-white border-primary'
+                    : 'border-gray-300 bg-white text-text hover:bg-gray-50'
+                }`}
+              >
+                {slot.label}
+              </button>
+            ))}
           </div>
         </div>
         <input
