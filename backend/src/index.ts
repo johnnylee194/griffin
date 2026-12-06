@@ -11,6 +11,9 @@ import chipRateRoutes from './routes/chip-rates';
 import gameTypeRoutes from './routes/game-types';
 import customFilterRoutes from './routes/custom-filters';
 import { authMiddleware } from './middleware/auth';
+import { isMcpEnabled } from './mcp/config';
+import oauthRoutes from './mcp/oauth.routes';
+import mcpRoutes from './mcp/mcp.routes';
 
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
@@ -18,6 +21,7 @@ dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 initDatabase();
 
 const app = express();
+app.set('trust proxy', 1);
 const port = process.env.PORT || 3000;
 
 // 中间件
@@ -39,6 +43,13 @@ app.use('/api/stats', authMiddleware, statsRoutes);
 app.use('/api/chip-rates', authMiddleware, chipRateRoutes);
 app.use('/api/game-types', authMiddleware, gameTypeRoutes);
 app.use('/api/custom-filters', customFilterRoutes);
+
+// MCP 远程服务与 OAuth 2.1 端点（通过 MCP_ENABLED=true 显式开启）
+if (isMcpEnabled()) {
+  app.use('/', oauthRoutes);
+  app.use('/mcp', mcpRoutes);
+  console.log('🔌 Griffin MCP Server (Streamable HTTP + OAuth 2.1) enabled at /mcp');
+}
 
 // 静态文件服务（生产环境）
 if (process.env.NODE_ENV === 'production') {

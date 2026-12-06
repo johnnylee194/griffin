@@ -143,6 +143,25 @@ cd ~/griffin && docker compose up -d
 
 ## 日常维护
 
+### 启用远程 MCP 服务（接入 Gemini Web Chat）
+
+Griffin 后端内置了只读远程 MCP 服务（Streamable HTTP + 标准 OAuth 2.1 授权），默认关闭，可通过根目录 `.env` 按环境按需开启：
+
+```env
+MCP_ENABLED=true
+MCP_PUBLIC_URL=https://griffin.example.com
+# 可选：限制 OAuth 动态客户端注册允许的回调域名白名单
+# MCP_ALLOWED_REDIRECT_HOSTS=gemini.google.com,vertexaisearch.cloud.google.com
+```
+
+配置要点：
+1. **公网 HTTPS 与 Nginx**：确保站点通过 HTTPS 访问，并参考仓库根目录 `nginx.conf` 中的 `location /mcp` 配置（关闭 `proxy_buffering`，透传 `X-Forwarded-Proto`）。
+2. **重启生效**：修改 `.env` 后执行 `docker compose up -d --build`。
+3. **在 Gemini Web Chat 中添加自定义 MCP**：
+   - 填写 MCP Server URL：`https://griffin.example.com/mcp`
+   - Gemini 会自动通过 `/.well-known/oauth-protected-resource` 与 `/.well-known/oauth-authorization-server` 发现 OAuth 2.1 端点并跳转至 Griffin 授权登录页。
+   - 使用你的 Griffin 账号密码登录并确认只读授权即可完成绑定（Access Token 1 小时，Refresh Token 90 天自动轮换续期，持久化于 SQLite，重启容器不掉线）。
+
 ### 清理 Docker 资源
 
 ```bash
