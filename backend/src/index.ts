@@ -1,6 +1,5 @@
 import dotenv from 'dotenv';
 import express from 'express';
-import cors from 'cors';
 import path from 'path';
 import db, { initDatabase, PROJECT_ROOT } from './database';
 import authRoutes from './routes/auth';
@@ -22,8 +21,6 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 // 中间件
-const corsOrigin = process.env.FRONTEND_URL;
-app.use(cors(corsOrigin ? { origin: corsOrigin.split(',').map(s => s.trim()), credentials: true } : undefined));
 app.use(express.json());
 
 // 公开路由（不需要认证）
